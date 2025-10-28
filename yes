@@ -1,0 +1,115 @@
+# Generative Poster - Spiky Version
+# Concepts: parameterization, palettes, style presets, reproducibility, export
+
+import random, math
+import numpy as np
+from matplotlib.colors import hsv_to_rgb
+import matplotlib.pyplot as plt
+
+def spiky_blob(center=(0.5, 0.5), r=0.3, points=200, wobble=0.15, spikes=6, spike_sharpness=0.5):
+    """Generate a spiky wobbly shape with pronounced pointed edges."""
+    angles = np.linspace(0, 2*math.pi, points, endpoint=False)
+
+    # Create spike pattern using sine wave
+    spike_pattern = 1 + spike_sharpness * np.sin(spikes * angles + random.random() * 2 * np.pi)
+
+    # Add random wobble on top of spikes
+    random_wobble = 1 + wobble * (np.random.rand(points) - 0.5)
+
+    # Combine spike pattern with wobble
+    radii = r * spike_pattern * random_wobble
+
+    x = center[0] + radii * np.cos(angles)
+    y = center[1] + radii * np.sin(angles)
+    return x, y
+
+def make_palette(k=6, mode="random", base_h=0.60):
+    """Return k colors (RGB) by sampling HSV depending on mode."""
+    cols = []
+    for _ in range(k):
+        if mode == "pastel":
+            h = random.random(); s = random.uniform(0.15, 0.35); v = random.uniform(0.90, 1.00)
+        elif mode == "vivid":
+            h = random.random(); s = random.uniform(0.80, 1.00); v = random.uniform(0.80, 1.00)
+        elif mode == "mono":
+            h = base_h;         s = random.uniform(0.20, 0.60); v = random.uniform(0.50, 1.00)
+        else:
+            h = random.random(); s = random.uniform(0.30, 1.00); v = random.uniform(0.50, 1.00)
+        cols.append(tuple(hsv_to_rgb([h, s, v])))
+    return cols
+
+STYLE_PRESETS = {
+    "Minimal":    dict(n_layers=5,  wobble_range=(0.02,0.08), alpha_range=(0.30,0.50),
+                      palette_mode="pastel", spike_range=(4,6), sharpness_range=(0.3,0.5)),
+    "Vivid":      dict(n_layers=12, wobble_range=(0.05,0.20), alpha_range=(0.35,0.70),
+                      palette_mode="vivid", spike_range=(5,8), sharpness_range=(0.4,0.7)),
+    "NoiseTouch": dict(n_layers=14, wobble_range=(0.12,0.30), alpha_range=(0.25,0.55),
+                      palette_mode="mono", spike_range=(6,10), sharpness_range=(0.5,0.8)),
+    "Crystal":    dict(n_layers=10, wobble_range=(0.03,0.10), alpha_range=(0.40,0.65),
+                      palette_mode="vivid", spike_range=(7,12), sharpness_range=(0.6,0.9)),
+}
+
+def generate_poster(style=None, seed=None, save_path=None, dpi=300,
+                    n_layers=8,
+                    radius_range=(0.15, 0.45),
+                    wobble_range=(0.05, 0.25),
+                    alpha_range=(0.25, 0.6),
+                    spike_range=(5, 8),
+                    sharpness_range=(0.4, 0.7),
+                    figsize=(7,10),
+                    background=(0.98,0.98,0.97),
+                    palette_mode="pastel"):
+    """Create a spiky generative poster with optional style, seed, and export."""
+    # Apply style defaults if provided
+    if style in STYLE_PRESETS:
+        preset = STYLE_PRESETS[style]
+        n_layers        = preset.get("n_layers", n_layers)
+        wobble_range    = preset.get("wobble_range", wobble_range)
+        alpha_range     = preset.get("alpha_range", alpha_range)
+        palette_mode    = preset.get("palette_mode", palette_mode)
+        spike_range     = preset.get("spike_range", spike_range)
+        sharpness_range = preset.get("sharpness_range", sharpness_range)
+
+    # Reproducibility
+    if seed is not None:
+        random.seed(seed); np.random.seed(seed)
+
+    # Canvas
+    plt.figure(figsize=figsize)
+    ax = plt.gca()
+    ax.axis('off')
+    ax.set_facecolor(background)
+
+    # Colors
+    palette = make_palette(6, mode=palette_mode)
+
+    # Layers
+    for _ in range(n_layers):
+        cx, cy = random.random(), random.random()
+        rr  = random.uniform(*radius_range)
+        wob = random.uniform(*wobble_range)
+        spk = random.randint(*spike_range)
+        shp = random.uniform(*sharpness_range)
+
+        x, y = spiky_blob(center=(cx, cy), r=rr, wobble=wob,
+                         spikes=spk, spike_sharpness=shp)
+
+        color = random.choice(palette)
+        alpha = random.uniform(*alpha_range)
+        ax.fill(x, y, color=color, alpha=alpha, edgecolor=(0,0,0,0))
+
+    ax.text(0.05, 0.95, f"Generative Poster • {style or 'Custom'} (Spiky)",
+            fontsize=14, weight='bold', transform=ax.transAxes)
+    ax.set_xlim(0,1); ax.set_ylim(0,1)
+
+    fig = plt.gcf()
+    if save_path:
+        fig.savefig(save_path, dpi=dpi, bbox_inches="tight", pad_inches=0.1)
+    return fig, ax
+
+# --- Example runs ---
+generate_poster(style="Minimal",   seed=42, save_path="poster_minimal_spiky.png")
+generate_poster(style="Vivid",     seed=7,  save_path="poster_vivid_spiky.png")
+generate_poster(style="NoiseTouch",seed=21, save_path="poster_noise_spiky.png")
+generate_poster(style="Crystal",   seed=99, save_path="poster_crystal_spiky.png")
+plt.show()
